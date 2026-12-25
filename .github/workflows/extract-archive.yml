@@ -1,0 +1,54 @@
+name: Extract NEXUSPLAY ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project archive
+        run: |
+          ZIP="NEXUSPLAY_NEON_RENDER_ALL_IN_ONE.zip"
+
+          if [ ! -f "$ZIP" ]; then
+            echo "ERROR: ZIP file not found"
+            exit 1
+          fi
+
+          mkdir -p /tmp/nexusplay
+          unzip -q "$ZIP" -d /tmp/nexusplay
+
+          SRC="/tmp/nexusplay"
+          FOUND=$(find /tmp/nexusplay -name package.json -type f | head -n 1)
+
+          if [ -n "$FOUND" ]; then
+            SRC=$(dirname "$FOUND")
+          fi
+
+          rsync -a \
+            --exclude='.git' \
+            --exclude='node_modules' \
+            "$SRC/" ./
+
+          echo "Extraction completed"
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Extract NEXUSPLAY project files"
+            git push
+          fi
