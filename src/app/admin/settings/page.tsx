@@ -1,0 +1,1 @@
+export default function Settings(){return <main className="container" style={{padding:28}}><h1>إعدادات المنصة</h1><p>إعدادات العلامة التجارية والعملات واللغات والتكاملات تحفظ في جدول Settings بعد تفعيل صلاحية الإدارة.</p></main>}

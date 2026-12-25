@@ -1,0 +1,2 @@
+import { prisma } from '@/lib/prisma';
+export default async function Reports(){const [orders,paid]=await Promise.all([prisma.order.count(),prisma.order.aggregate({where:{status:{in:['PAID','APPROVED','PROCESSING','COMPLETED']}},_sum:{totalMinor:true}})]);return <main className="container" style={{padding:28}}><h1>التقارير</h1><p>إجمالي الطلبات: {orders}</p><p>إجمالي الطلبات المدفوعة/المعتمدة: {paid._sum.totalMinor??0} (بوحدة العملة الصغرى؛ يلزم تجميع منفصل لكل عملة).</p></main>}

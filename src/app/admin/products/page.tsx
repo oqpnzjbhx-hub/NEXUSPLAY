@@ -1,0 +1,2 @@
+import { prisma } from '@/lib/prisma'; import ProductManager from '@/components/product-manager';
+export default async function AdminProducts(){const rows=await prisma.product.findMany({orderBy:{createdAt:'desc'}});return <main className="container" style={{padding:28}}><h1>إدارة المنتجات</h1><ProductManager/><p>عدد المنتجات: {rows.length}</p>{rows.map(p=><div className="glass" key={p.id} style={{padding:12,margin:'10px 0'}}><b>{p.name}</b> — {(p.priceMinor/100).toFixed(2)} {p.currency} — {p.active?'نشط':'مخفي'} <small>({p.slug})</small></div>)}</main>}

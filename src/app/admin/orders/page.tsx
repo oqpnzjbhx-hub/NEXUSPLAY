@@ -1,0 +1,2 @@
+import { prisma } from '@/lib/prisma'; import OrderManager from '@/components/order-manager';
+export default async function AdminOrders(){const rows=await prisma.order.findMany({take:100,orderBy:{createdAt:'desc'}});return <main className="container" style={{padding:28}}><h1>إدارة الطلبات</h1><OrderManager initial={rows.map(o=>({id:o.id,status:o.status,totalMinor:o.totalMinor,currency:o.currency}))}/></main>}
