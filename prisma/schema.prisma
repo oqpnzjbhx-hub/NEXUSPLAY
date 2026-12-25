@@ -1,75 +1,483 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql" url = env("DATABASE_URL") directUrl = env("DIRECT_URL") }
-enum OrderStatus { NEW PENDING_PAYMENT PAYMENT_REVIEW PAID APPROVED PROCESSING COMPLETED REJECTED CANCELLED REFUNDED PARTIALLY_REFUNDED }
-enum PaymentStatus { PENDING REVIEW PAID FAILED REJECTED REFUNDED }
-enum ProofStatus { PENDING APPROVED REJECTED RESUBMIT }
-enum WalletTxType { DEPOSIT WITHDRAWAL PURCHASE REFUND TRANSFER_IN TRANSFER_OUT ADJUSTMENT }
-model User { id String @id @default(cuid()) email String @unique name String? passwordHash String? createdAt DateTime @default(now()) updatedAt DateTime @updatedAt roles UserRole[] orders Order[] wallet Wallet? notifications Notification[] auditLogs AuditLog[] }
-model Role { id String @id @default(cuid()) name String @unique permissions String[] users UserRole[] }
-model UserRole { userId String roleId String user User @relation(fields:[userId],references:[id],onDelete:Cascade) role Role @relation(fields:[roleId],references:[id],onDelete:Cascade) @@id([userId,roleId]) }
-model Category { id String @id @default(cuid()) name String slug String @unique description String? products Product[] games Game[] }
-model Game { id String @id @default(cuid()) name String slug String @unique description String? categoryId String? category Category? @relation(fields:[categoryId],references:[id]) products Product[] }
-model Product { id String @id @default(cuid()) name String slug String @unique description String @default("") priceMinor Int currency String @default("EUR") active Boolean @default(true) digitalDelivery Boolean @default(false) categoryId String? category Category? @relation(fields:[categoryId],references:[id]) gameId String? game Game? @relation(fields:[gameId],references:[id]) images ProductImage[] variants ProductVariant[] createdAt DateTime @default(now()) updatedAt DateTime @updatedAt }
-model ProductImage { id String @id @default(cuid()) productId String url String alt String? sortOrder Int @default(0) product Product @relation(fields:[productId],references:[id],onDelete:Cascade) }
-model ProductVariant { id String @id @default(cuid()) productId String name String sku String? @unique priceMinor Int currency String product Product @relation(fields:[productId],references:[id],onDelete:Cascade) }
-model ProductField { id String @id @default(cuid()) productId String key String label String type String required Boolean @default(false) config Json? }
-model ProductCardTemplate { id String @id @default(cuid()) name String config Json createdAt DateTime @default(now()) }
-model ProductSection { id String @id @default(cuid()) title String config Json sortOrder Int @default(0) visible Boolean @default(true) }
-model Order { id String @id @default(cuid()) userId String user User @relation(fields:[userId],references:[id]) status OrderStatus @default(NEW) subtotalMinor Int discountMinor Int @default(0) totalMinor Int currency String createdAt DateTime @default(now()) items OrderItem[] payments Payment[] history OrderStatusHistory[] }
-model OrderItem { id String @id @default(cuid()) orderId String productId String productName String quantity Int unitPriceMinor Int totalMinor Int order Order @relation(fields:[orderId],references:[id],onDelete:Cascade) }
-model OrderStatusHistory { id String @id @default(cuid()) orderId String fromStatus OrderStatus toStatus OrderStatus note String? createdAt DateTime @default(now()) order Order @relation(fields:[orderId],references:[id],onDelete:Cascade) }
-model Cart { id String @id @default(cuid()) userId String @unique items CartItem[] updatedAt DateTime @updatedAt }
-model CartItem { id String @id @default(cuid()) cartId String productId String quantity Int cart Cart @relation(fields:[cartId],references:[id],onDelete:Cascade) @@unique([cartId,productId]) }
-model Payment { id String @id @default(cuid()) orderId String methodId String? amountMinor Int currency String status PaymentStatus @default(PENDING) providerReference String? order Order @relation(fields:[orderId],references:[id]) proofs PaymentProof[] createdAt DateTime @default(now()) }
-model PaymentMethod { id String @id @default(cuid()) name String kind String instructions String? config Json? enabled Boolean @default(true) currency String? feeMinor Int @default(0) }
-model PaymentProof { id String @id @default(cuid()) paymentId String transactionReference String amount Float senderName String fileUrl String status ProofStatus @default(PENDING) reviewerNote String? createdAt DateTime @default(now()) payment Payment @relation(fields:[paymentId],references:[id],onDelete:Cascade) }
-model Refund { id String @id @default(cuid()) paymentId String amountMinor Int reason String status String createdAt DateTime @default(now()) }
-model Wallet { id String @id @default(cuid()) userId String @unique currency String balanceMinor Int @default(0) user User @relation(fields:[userId],references:[id]) transactions WalletTransaction[] }
-model WalletTransaction { id String @id @default(cuid()) walletId String type WalletTxType amountMinor Int currency String reference String? idempotencyKey String @unique description String? createdAt DateTime @default(now()) wallet Wallet @relation(fields:[walletId],references:[id]) }
-model Coupon { id String @id @default(cuid()) code String @unique type String value Int active Boolean @default(true) startsAt DateTime? endsAt DateTime? maxUses Int? usages CouponUsage[] }
-model CouponUsage { id String @id @default(cuid()) couponId String userId String orderId String @unique coupon Coupon @relation(fields:[couponId],references:[id]) }
-model Inventory { id String @id @default(cuid()) productId String sku String? quantity Int @default(0) reserved Int @default(0) }
-model DigitalKey { id String @id @default(cuid()) productId String encryptedValue String status String @default("AVAILABLE") orderItemId String? @@index([productId,status]) }
-model Supplier { id String @id @default(cuid()) name String contact Json? active Boolean @default(true) }
-model Media { id String @id @default(cuid()) url String filename String mimeType String size Int alt String? createdAt DateTime @default(now()) }
-model Page { id String @id @default(cuid()) title String slug String @unique published Boolean @default(false) sections PageSection[] }
-model PageSection { id String @id @default(cuid()) pageId String type String config Json sortOrder Int @default(0) page Page @relation(fields:[pageId],references:[id],onDelete:Cascade) }
-model Banner { id String @id @default(cuid()) title String? mediaUrl String linkUrl String? active Boolean @default(true) config Json? }
-model AnimationPreset { id String @id @default(cuid()) name String config Json enabled Boolean @default(true) }
-model Translation { id String @id @default(cuid()) locale String key String value String @@unique([locale,key]) }
-model Currency { code String @id name String symbol String decimals Int @default(2) enabled Boolean @default(true) }
-model ExchangeRate { id String @id base String quote String rate Float fetchedAt DateTime @default(now()) @@unique([base,quote]) }
-model Setting { key String @id value Json updatedAt DateTime @updatedAt }
-model Review { id String @id @default(cuid()) productId String userId String rating Int comment String? approved Boolean @default(false) createdAt DateTime @default(now()) }
-model SupportTicket { id String @id @default(cuid()) userId String subject String status String @default("OPEN") messages Json createdAt DateTime @default(now()) }
-model Notification { id String @id @default(cuid()) userId String title String body String readAt DateTime? createdAt DateTime @default(now()) user User @relation(fields:[userId],references:[id],onDelete:Cascade) }
-model AuditLog { id String @id @default(cuid()) actorId String action String entityType String entityId String metadata Json? createdAt DateTime @default(now()) actor User @relation(fields:[actorId],references:[id]) }
-model WebhookEvent { id String @id @default(cuid()) provider String eventId String status String payload Json createdAt DateTime @default(now()) @@unique([provider,eventId]) }
+generator client {
+  provider = "prisma-client-js"
+}
 
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum OrderStatus {
+  NEW
+  PENDING_PAYMENT
+  PAYMENT_REVIEW
+  PAID
+  APPROVED
+  PROCESSING
+  COMPLETED
+  REJECTED
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  REVIEW
+  PAID
+  FAILED
+  REJECTED
+  REFUNDED
+}
+
+enum ProofStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RESUBMIT
+}
+
+enum WalletTxType {
+  DEPOSIT
+  WITHDRAWAL
+  PURCHASE
+  REFUND
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String?
+  passwordHash  String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  roles         UserRole[]
+  orders        Order[]
+  wallet        Wallet?
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+model Role {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  permissions String[]
+  users       UserRole[]
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  products    Product[]
+  games       Game[]
+}
+
+model Game {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  products    Product[]
+}
+
+model Product {
+  id              String           @id @default(cuid())
+  name            String
+  slug            String           @unique
+  description     String           @default("")
+  priceMinor      Int
+  currency        String           @default("EUR")
+  active          Boolean          @default(true)
+  digitalDelivery Boolean          @default(false)
+  categoryId      String?
+  category        Category?        @relation(fields: [categoryId], references: [id])
+  gameId          String?
+  game            Game?            @relation(fields: [gameId], references: [id])
+  images          ProductImage[]
+  variants        ProductVariant[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  url       String
+  alt       String?
+  sortOrder Int     @default(0)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model ProductVariant {
+  id         String  @id @default(cuid())
+  productId  String
+  name       String
+  sku        String? @unique
+  priceMinor Int
+  currency   String
+  product    Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model ProductField {
+  id        String  @id @default(cuid())
+  productId String
+  key       String
+  label     String
+  type      String
+  required  Boolean @default(false)
+  config    Json?
+}
+
+model ProductCardTemplate {
+  id        String   @id @default(cuid())
+  name      String
+  config    Json
+  createdAt DateTime @default(now())
+}
+
+model ProductSection {
+  id        String  @id @default(cuid())
+  title     String
+  config    Json
+  sortOrder Int     @default(0)
+  visible   Boolean @default(true)
+}
+
+model Order {
+  id            String              @id @default(cuid())
+  userId        String
+  status        OrderStatus         @default(NEW)
+  subtotalMinor Int
+  discountMinor Int                 @default(0)
+  totalMinor    Int
+  currency      String
+  createdAt     DateTime            @default(now())
+  user          User                @relation(fields: [userId], references: [id])
+  items         OrderItem[]
+  payments      Payment[]
+  history       OrderStatusHistory[]
+}
+
+model OrderItem {
+  id             String @id @default(cuid())
+  orderId        String
+  productId      String
+  productName    String
+  quantity       Int
+  unitPriceMinor Int
+  totalMinor     Int
+  order          Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model OrderStatusHistory {
+  id         String      @id @default(cuid())
+  orderId    String
+  fromStatus OrderStatus
+  toStatus   OrderStatus
+  note       String?
+  createdAt  DateTime    @default(now())
+  order      Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String     @unique
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id        String @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int
+  cart      Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, productId])
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  orderId           String
+  methodId          String?
+  amountMinor       Int
+  currency          String
+  status            PaymentStatus   @default(PENDING)
+  providerReference String?
+  order             Order           @relation(fields: [orderId], references: [id])
+  proofs            PaymentProof[]
+  createdAt         DateTime        @default(now())
+}
+
+model PaymentMethod {
+  id           String  @id @default(cuid())
+  name         String
+  kind         String
+  instructions String?
+  config       Json?
+  enabled      Boolean @default(true)
+  currency     String?
+  feeMinor     Int     @default(0)
+}
+
+model PaymentProof {
+  id                   String      @id @default(cuid())
+  paymentId            String
+  transactionReference String
+  amount               Float
+  senderName           String
+  fileUrl              String
+  status               ProofStatus @default(PENDING)
+  reviewerNote         String?
+  createdAt            DateTime    @default(now())
+  payment              Payment     @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+}
+
+model Refund {
+  id          String   @id @default(cuid())
+  paymentId   String
+  amountMinor Int
+  reason      String
+  status      String
+  createdAt   DateTime @default(now())
+}
+
+model Wallet {
+  id           String             @id @default(cuid())
+  userId       String             @unique
+  currency     String
+  balanceMinor Int                @default(0)
+  user         User               @relation(fields: [userId], references: [id])
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id             String      @id @default(cuid())
+  walletId       String
+  type           WalletTxType
+  amountMinor    Int
+  currency       String
+  reference      String?
+  idempotencyKey String      @unique
+  description    String?
+  createdAt      DateTime    @default(now())
+  wallet         Wallet      @relation(fields: [walletId], references: [id])
+}
+
+model Coupon {
+  id       String        @id @default(cuid())
+  code     String        @unique
+  type     String
+  value    Int
+  active   Boolean       @default(true)
+  startsAt DateTime?
+  endsAt   DateTime?
+  maxUses  Int?
+  usages   CouponUsage[]
+}
+
+model CouponUsage {
+  id       String @id @default(cuid())
+  couponId String
+  userId   String
+  orderId  String @unique
+  coupon   Coupon @relation(fields: [couponId], references: [id])
+}
+
+model Inventory {
+  id        String @id @default(cuid())
+  productId String
+  sku       String?
+  quantity  Int    @default(0)
+  reserved  Int    @default(0)
+}
+
+model DigitalKey {
+  id            String @id @default(cuid())
+  productId     String
+  encryptedValue String
+  status        String @default("AVAILABLE")
+  orderItemId   String?
+
+  @@index([productId, status])
+}
+
+model Supplier {
+  id      String  @id @default(cuid())
+  name    String
+  contact Json?
+  active  Boolean @default(true)
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  url       String
+  filename  String
+  mimeType  String
+  size      Int
+  alt       String?
+  createdAt DateTime @default(now())
+}
+
+model Page {
+  id        String        @id @default(cuid())
+  title     String
+  slug      String        @unique
+  published Boolean       @default(false)
+  sections  PageSection[]
+}
+
+model PageSection {
+  id        String @id @default(cuid())
+  pageId    String
+  type      String
+  config    Json
+  sortOrder Int    @default(0)
+  page      Page   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+}
+
+model Banner {
+  id       String  @id @default(cuid())
+  title    String?
+  mediaUrl String
+  linkUrl  String?
+  active   Boolean @default(true)
+  config   Json?
+}
+
+model AnimationPreset {
+  id      String  @id @default(cuid())
+  name    String
+  config  Json
+  enabled Boolean @default(true)
+}
+
+model Translation {
+  id     String @id @default(cuid())
+  locale String
+  key    String
+  value  String
+
+  @@unique([locale, key])
+}
+
+model Currency {
+  code     String  @id
+  name     String
+  symbol   String
+  decimals Int     @default(2)
+  enabled  Boolean @default(true)
+}
+
+model ExchangeRate {
+  id        String   @id @default(cuid())
+  base      String
+  quote     String
+  rate      Float
+  fetchedAt DateTime @default(now())
+
+  @@unique([base, quote])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  userId    String
+  rating    Int
+  comment   String?
+  approved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  userId    String
+  subject   String
+  status    String   @default("OPEN")
+  messages  Json
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  actor      User     @relation(fields: [actorId], references: [id])
+}
+
+model WebhookEvent {
+  id        String   @id @default(cuid())
+  provider  String
+  eventId   String
+  status    String
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@unique([provider, eventId])
+}
 
 model WalletRequest {
-  id String @id @default(cuid())
-  userId String
-  type String
+  id          String   @id @default(cuid())
+  userId      String
+  type        String
   amountMinor Int
-  currency String
-  status String @default("PENDING")
-  reference String?
-  note String?
-  reviewerId String?
-  reviewedAt DateTime?
-  createdAt DateTime @default(now())
+  currency    String
+  status      String   @default("PENDING")
+  reference   String?
+  note        String?
+  reviewerId  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime @default(now())
+
   @@index([userId, status])
 }
 
 model SecureUpload {
-  id String @id @default(cuid())
-  ownerId String
-  storageName String @unique
+  id           String   @id @default(cuid())
+  ownerId      String
+  storageName  String   @unique
   originalName String
-  mimeType String
-  size Int
-  category String
-  createdAt DateTime @default(now())
+  mimeType     String
+  size         Int
+  category     String
+  createdAt    DateTime @default(now())
+
   @@index([ownerId, category])
 }
